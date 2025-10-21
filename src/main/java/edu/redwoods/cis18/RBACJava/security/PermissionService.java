@@ -4,7 +4,6 @@ import edu.redwoods.cis18.RBACJava.models.*;
 import edu.redwoods.cis18.RBACJava.repositories.OperationRepository;
 import edu.redwoods.cis18.RBACJava.repositories.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.Set;
@@ -18,17 +17,6 @@ public class PermissionService {
 
     @Autowired
     private OperationRepository operationRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    public boolean verifyPassword(String rawPassword, User user) {
-        // Combine raw password with stored salt and verify against stored hash
-        String fullPassword = rawPassword + user.getUserSalt();
-        System.out.println("~~~~~~~~~~");
-        System.out.printf("Comparing %s to %s%n", fullPassword, user.getUserPasswordHash());
-        return passwordEncoder.matches(fullPassword, user.getUserPasswordHash());
-    }
 
     public boolean hasPermission(String username, String operationRoute, String requiredPermission) {
         User user = userRepository.findByUserUsername(username).orElse(null);

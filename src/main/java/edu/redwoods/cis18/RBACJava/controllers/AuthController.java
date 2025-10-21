@@ -3,11 +3,11 @@ package edu.redwoods.cis18.RBACJava.controllers;
 import edu.redwoods.cis18.RBACJava.models.User;
 import edu.redwoods.cis18.RBACJava.repositories.UserRepository;
 import edu.redwoods.cis18.RBACJava.security.RequiresPermission;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -22,22 +22,27 @@ import java.util.UUID;
 @RequestMapping("/auth")
 public class AuthController {
 
-    @Autowired
-    private AuthenticationManager authenticationManager;
+    private final AuthenticationConfiguration authenticationConfiguration;
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    @Autowired
-    private UserRepository userRepository;
+    public AuthController(
+            AuthenticationConfiguration authenticationConfiguration,
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder) {
+        this.authenticationConfiguration = authenticationConfiguration;
+        this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
+    }
 
-    @Autowired
-    private PasswordEncoder passwordEncoder;
+    private AuthenticationManager getAuthenticationManager() throws Exception {
+        return authenticationConfiguration.getAuthenticationManager();
+    }
 
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
-        System.out.println("🔐 Login attempt for user: " + loginRequest.getUsername());
-        System.out.println("🔐 Raw password received: " + loginRequest.getPassword());
-
         try {
-            Authentication authentication = authenticationManager.authenticate(
+            Authentication authentication = getAuthenticationManager().authenticate(
                     new UsernamePasswordAuthenticationToken(
                             loginRequest.getUsername(),
                             loginRequest.getPassword()
@@ -46,7 +51,6 @@ public class AuthController {
 
             SecurityContextHolder.getContext().setAuthentication(authentication);
 
-            System.out.println("✅ Authentication successful for: " + loginRequest.getUsername());
             // Get user details for response
             User user = userRepository.findByUserUsername(loginRequest.getUsername())
                     .orElseThrow(() -> new RuntimeException("User not found"));
@@ -60,8 +64,6 @@ public class AuthController {
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
-            System.out.println("❌ Authentication failed: " + e.getMessage());
-            //e.printStackTrace(); // This will show the exact error
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("error", "Invalid credentials", "authenticated", false));
         }
@@ -100,7 +102,9 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<?> logout() {
+        System.out.println("~~~~~~ logging out ~~~~~");
         SecurityContextHolder.clearContext();
+        System.out.println("~~~~~~ cleared context ~~~~~");
         return ResponseEntity.ok(Map.of("message", "Logout successful", "authenticated", false));
     }
 
@@ -119,6 +123,7 @@ public class AuthController {
             userInfo.put("authenticated", true);
             userInfo.put("username", user.get().getUserUsername());
             userInfo.put("userId", user.get().getUserId());
+            userInfo.put("roles", user.get().getRoles());
             // Don't expose password hash and salt in response
 
             return ResponseEntity.ok(userInfo);
