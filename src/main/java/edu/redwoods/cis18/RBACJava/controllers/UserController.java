@@ -28,7 +28,7 @@ public class UserController {
     private PasswordEncoder passwordEncoder;
 
     // CREATE - Add new user
-    @PostMapping
+    @PostMapping("/add")
     @RequiresPermission("USER_CREATE")
     public ResponseEntity<?> createUser(@RequestBody UserRequest userRequest) {
         try {
@@ -40,11 +40,13 @@ public class UserController {
 
             User user = new User();
             user.setUserUsername(userRequest.getUsername());
+            user.setUserEmail(userRequest.getEmail());
 
             // Encode password
-            String hashedPassword = passwordEncoder.encode(userRequest.getPassword());
+            String salt = UUID.randomUUID().toString();
+            String hashedPassword = passwordEncoder.encode(userRequest.getPassword() + salt);
             user.setUserPasswordHash(hashedPassword);
-            user.setUserSalt(""); // BCrypt handles salting internally
+            user.setUserSalt(salt);
 
             // Set roles if provided
             if (userRequest.getRoleIds() != null && !userRequest.getRoleIds().isEmpty()) {
@@ -67,7 +69,7 @@ public class UserController {
     }
 
     // READ - Get all users
-    @GetMapping
+    @GetMapping("/all")
     @RequiresPermission("USER_READ")
     public ResponseEntity<Iterable<User>> getAllUsers() {
         Iterable<User> users = userRepository.findAll();
@@ -75,7 +77,7 @@ public class UserController {
     }
 
     // READ - Get user by ID
-    @GetMapping("/{id}")
+    @GetMapping("/getid/{id}")
     @RequiresPermission("USER_READ")
     public ResponseEntity<?> getUserById(@PathVariable Integer id) {
         Optional<User> user = userRepository.findById(id);
@@ -88,7 +90,7 @@ public class UserController {
     }
 
     // READ - Get user by username
-    @GetMapping("/username/{username}")
+    @GetMapping("/getun/{username}")
     @RequiresPermission("USER_READ")
     public ResponseEntity<?> getUserByUsername(@PathVariable String username) {
         Optional<User> user = userRepository.findByUserUsername(username);
@@ -101,7 +103,7 @@ public class UserController {
     }
 
     // UPDATE - Update user
-    @PutMapping("/{id}")
+    @PutMapping("/updateid/{id}")
     @RequiresPermission("USER_UPDATE")
     public ResponseEntity<?> updateUser(@PathVariable Integer id, @RequestBody UserRequest userRequest) {
         try {
@@ -151,7 +153,7 @@ public class UserController {
     }
 
     // DELETE - Delete user
-    @DeleteMapping("/{id}")
+    @DeleteMapping("/del/{id}")
     @RequiresPermission("USER_DELETE")
     public ResponseEntity<?> deleteUser(@PathVariable Integer id) {
         try {
@@ -170,7 +172,7 @@ public class UserController {
     }
 
     // ADD ROLE to user
-    @PostMapping("/{userId}/roles/{roleId}")
+    @PostMapping("/addrole/{userId}/roles/{roleId}")
     @RequiresPermission("USER_UPDATE")
     public ResponseEntity<?> addRoleToUser(@PathVariable Integer userId, @PathVariable Integer roleId) {
         try {
@@ -194,7 +196,7 @@ public class UserController {
     }
 
     // REMOVE ROLE from user
-    @DeleteMapping("/{userId}/roles/{roleId}")
+    @DeleteMapping("/delrole/{userId}/roles/{roleId}")
     @RequiresPermission("USER_UPDATE")
     public ResponseEntity<?> removeRoleFromUser(@PathVariable Integer userId, @PathVariable Integer roleId) {
         try {
@@ -221,6 +223,7 @@ public class UserController {
     public static class UserRequest {
         private String username;
         private String password;
+        private String email;
         private List<Integer> roleIds;
 
         // Getters and setters
@@ -230,5 +233,7 @@ public class UserController {
         public void setPassword(String password) { this.password = password; }
         public List<Integer> getRoleIds() { return roleIds; }
         public void setRoleIds(List<Integer> roleIds) { this.roleIds = roleIds; }
+        public String getEmail() { return email; }
+        public void setEmail(String email) { this.email = email; }
     }
 }

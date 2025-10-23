@@ -62,32 +62,86 @@ Client → Controller Method → PermissionAspect (intercepts) → PermissionSer
 
 # Testing Authentication and Protected Routes
 
-## Login
+## Login and Save Session
 ```bash
+BASE_URL="http://localhost:8080"
+AUTH_USER="root"
+AUTH_PASS="password"
 # -c is to create cookie jar
-curl -v -c cookies.txt -X POST http://localhost:8080/auth/login \
+# -b is to send existing cookie jar
+echo "1. Logging in..."
+curl -X POST $BASE_URL/auth/login \
 -H "Content-Type: application/json" \
--d '{"username":"user","password":"password"}'
+-d "{\"username\": \"$AUTH_USER\", \"password\": \"$AUTH_PASS\"}" \
+-c cookies.txt -b cookies.txt -s
 ```
 
 ## Access protected endpoint
+### Check current user
 ```bash
-# -b is to use cookie jar
-curl -v -b cookies.txt -X GET http://localhost:8080/user/all \
--u 'user:password'
-```
-
-## Check current user
-```bash
-# -b is to use cookie jar
-curl -v -b cookies.txt http://localhost:8080/auth/current-user \
--u 'user:password'
+BASE_URL="http://localhost:8080"
+AUTH_USER="root"
+AUTH_PASS="password"
+# -c is to create cookie jar
+# -b is to send existing cookie jar
+echo -e "Checking current user..."
+curl -X GET "$BASE_URL/auth/current-user" \
+  -u "$AUTH_USER:$AUTH_PASS"
+# OR with cookies
+curl -X GET "$BASE_URL/auth/current-user" \
+  -c cookies.txt -b cookies.txt
 ```
 
 ## Logout
+
 ```bash
-# -b is to use cookie jar
-curl -v -b -X POST http://localhost:8080/auth/logout \
--u 'user:password'
+BASE_URL="http://localhost:8080"
+AUTH_USER="root"
+AUTH_PASS="password"
+# -c is to create cookie jar
+# -b is to send existing cookie jar
+echo -e "Logging out..."
+curl -v -b -X POST "$BASE_URL/auth/logout" \
+-u "$AUTH_USER:$AUTH_PASS"
 ```
 
+## Creating Roles With ALL Permissions
+```bash
+BASE_URL="http://localhost:8080"
+AUTH_USER="root"
+AUTH_PASS="password"
+# -c is to create cookie jar
+# -b is to send existing cookie jar
+echo -e "Creating roles..."
+echo -e "Creating role..."
+curl -X POST "$BASE_URL/roles" \
+-H "Content-Type: application/json" \
+-u $AUTH_USER:$AUTH_PASS \
+-d '{"name": "NEW_USERNAME", "permissionIds": [1]}' -s
+```
+
+## Create Role READ with USER_READ Permission
+```bash
+BASE_URL="http://localhost:8080"
+AUTH_USER="root"
+AUTH_PASS="password"
+# -c is to create cookie jar
+# -b is to send existing cookie jar
+echo -e "Creating role..."
+curl -X POST $BASE_URL/roles \
+-H "Content-Type: application/json" \
+-u $AUTH_USER:$AUTH_PASS \
+-d '{"name": "READ", "permissionIds": [3]}' -s
+```
+
+## Creating Users
+```bash
+BASE_URL="http://localhost:8080"
+AUTH_USER="root"
+AUTH_PASS="password"
+echo -e "Creating users..."
+curl -X POST $BASE_URL/users/add \
+-H "Content-Type: application/json" \
+-u $AUTH_USER:$AUTH_PASS \
+-d '{"username": "manager", "password": "manager123", "email": "somebody@somewhere.com", "roleIds": [6]}' -s
+```

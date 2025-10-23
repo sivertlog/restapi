@@ -32,9 +32,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
 
         // Find user
         User user = userRepository.findByUserUsername(username)
-                .orElseThrow(() -> {
-                    return new UsernameNotFoundException("User not found: " + username);
-                });
+                .orElseThrow(() -> new UsernameNotFoundException("User not found: " + username));
 
         // Use your PermissionService to verify password (this WILL be called!)
         boolean passwordValid = verifyPassword(rawPassword, user);
