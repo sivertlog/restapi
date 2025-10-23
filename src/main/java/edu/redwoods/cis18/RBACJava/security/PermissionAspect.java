@@ -1,5 +1,6 @@
 package edu.redwoods.cis18.RBACJava.security;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.aspectj.lang.ProceedingJoinPoint;
 import org.aspectj.lang.annotation.Around;
 import org.aspectj.lang.annotation.Aspect;
@@ -7,7 +8,10 @@ import org.aspectj.lang.reflect.MethodSignature;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+import org.springframework.web.servlet.HandlerMapping;
 
 import java.lang.reflect.Method;
 
@@ -26,7 +30,10 @@ public class PermissionAspect {
         boolean allowAll = annotation.allowAll();
 
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        String operationRoute = getOperationRoute(joinPoint);
+        String operationRoute = getBestMatchingPattern();
+
+        System.out.printf("!!!! Checking permission for route: %s, user: %s, required: %s%n",
+                operationRoute, username, requiredPermission);
 
         if (permissionService.hasPermission(username, operationRoute, requiredPermission)) {
             return joinPoint.proceed();
@@ -35,21 +42,30 @@ public class PermissionAspect {
         }
     }
 
-    private String getOperationRoute(ProceedingJoinPoint joinPoint) {
-        // Extract the request mapping path from the controller method
-        Method method = ((MethodSignature) joinPoint.getSignature()).getMethod();
-        Class<?> controllerClass = joinPoint.getTarget().getClass();
+    private String getBestMatchingPattern() {
+        try {
+            RequestAttributes requestAttributes = RequestContextHolder.currentRequestAttributes();
+            HttpServletRequest request = ((ServletRequestAttributes) requestAttributes).getRequest();
 
-        // You might want to use Spring's RequestMappingHandlerMapping for more sophisticated route resolution
-        // For simplicity, we'll use the class-level and method-level mappings
-        RequestMapping classMapping = controllerClass.getAnnotation(RequestMapping.class);
-        RequestMapping methodMapping = method.getAnnotation(RequestMapping.class);
+            // Get the pattern that Spring actually matched
+            String pattern = (String) request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE);
 
-        String basePath = classMapping != null && classMapping.path().length > 0 ?
-                classMapping.path()[0] : "";
-        String methodPath = methodMapping != null && methodMapping.path().length > 0 ?
-                methodMapping.path()[0] : "";
+            if (pattern != null) {
+                System.out.printf("!!!! Best matching pattern: %s%n", pattern);
+                return pattern;
+            }
 
-        return basePath + methodPath;
+            // Fallback to request URI
+            String requestURI = request.getRequestURI();
+            String contextPath = request.getContextPath();
+            String route = requestURI.replaceFirst(contextPath, "");
+            System.out.printf("!!!! Fallback to request URI: %s%n", route);
+
+            return route;
+
+        } catch (IllegalStateException e) {
+            System.out.println("!!!! No request context available");
+            return "unknown-route";
+        }
     }
 }

@@ -2,6 +2,7 @@ package edu.redwoods.cis18.RBACJava.controllers;
 
 import edu.redwoods.cis18.RBACJava.models.User;
 import edu.redwoods.cis18.RBACJava.repositories.UserRepository;
+import edu.redwoods.cis18.RBACJava.security.JwtTokenProvider;
 import edu.redwoods.cis18.RBACJava.security.RequiresPermission;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -9,6 +10,7 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
@@ -17,6 +19,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/auth")
@@ -25,14 +29,17 @@ public class AuthController {
     private final AuthenticationConfiguration authenticationConfiguration;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtTokenProvider jwtTokenProvider;
 
     public AuthController(
             AuthenticationConfiguration authenticationConfiguration,
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            JwtTokenProvider jwtTokenProvider) {
         this.authenticationConfiguration = authenticationConfiguration;
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtTokenProvider = jwtTokenProvider;
     }
 
     private AuthenticationManager getAuthenticationManager() throws Exception {
@@ -49,17 +56,37 @@ public class AuthController {
                     )
             );
 
+            //TODO: Investigate if it would be possible to eliminate setting the security context
+            // here and userRepository.
             SecurityContextHolder.getContext().setAuthentication(authentication);
-
-            // Get user details for response
+            // Get user details for JWT claims
             User user = userRepository.findByUserUsername(loginRequest.getUsername())
                     .orElseThrow(() -> new RuntimeException("User not found"));
+
+            // No real reason to get permission authorities form JWT token since @RequiresPermission does it per method.
+            /*
+            // Extract authorities for JWT
+            List<String> authorities = authentication.getAuthorities().stream()
+                    .map(GrantedAuthority::getAuthority)
+                    .collect(Collectors.toList());
+
+            // Generate JWT token
+            String token = jwtTokenProvider.generateToken(user.getUserUsername(), authorities);
+             */
+
+            // Generate JWT token
+            String token = jwtTokenProvider.generateToken(user.getUserUsername());
+            //TODO: If it's acceptable to remove the userRepository above, something like below might suffice.
+            //String token = jwtTokenProvider.generateToken(loginRequest.getUsername());
 
             Map<String, Object> response = new HashMap<>();
             response.put("message", "Login successful");
             response.put("username", user.getUserUsername());
             response.put("userId", user.getUserId());
             response.put("authenticated", true);
+            response.put("token", token);
+            response.put("tokenType", "Bearer");
+            response.put("expiresIn", "24 hours"); // Match your jwtExpirationMs
 
             return ResponseEntity.ok(response);
 
@@ -102,10 +129,10 @@ public class AuthController {
 
     @PostMapping("/logout")
     public ResponseEntity<?> logout() {
-        System.out.println("~~~~~~ logging out ~~~~~");
+        // With JWT, logout is client-side - just discard the token
+        // If you need server-side logout (token blacklisting), you'd need additional logic
         SecurityContextHolder.clearContext();
-        System.out.println("~~~~~~ cleared context ~~~~~");
-        return ResponseEntity.ok(Map.of("message", "Logout successful", "authenticated", false));
+        return ResponseEntity.ok(Map.of("message", "Logout successful - please discard your token", "authenticated", false));
     }
 
     @GetMapping("/current-user")
